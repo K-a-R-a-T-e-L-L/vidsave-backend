@@ -1,4 +1,5 @@
 import { privacyDocuments } from "./privacy-documents";
+import { contactDates, contentDates } from "./content-dates";
 import { initialArticles } from "./blog.defaults";
 import {
   BadRequestException,
@@ -33,6 +34,7 @@ import {
   projectInput,
   settingsInput,
   contactsInput,
+  homeInput,
   pageInput,
   mediaUploadInput,
   mediaInput,
@@ -421,8 +423,65 @@ export class CmsService implements OnModuleInit {
         .save({ ownerType, ownerId, mediaId: id, slot: id });
     }
   }
+  async saveHome(body: unknown) {
+    const selection = parseInput(homeInput, body);
+    return this.db.transaction(async (manager) => {
+      const row = await manager.getRepository(SiteSettings).findOne({
+        where: { id: "main" },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!row) throw new NotFoundException();
+      let changed = false;
+      for (const kind of ["services", "projects", "posts"] as const) {
+        const ids = selection[kind];
+        const entity = kind === "services" ? Service : kinds[kind];
+        const repo = manager.getRepository<
+          Service | BlogPost | PortfolioProject
+        >(entity);
+        const query = repo
+          .createQueryBuilder("item")
+          .select(["item.id", "item.homeOrder"])
+          .where("item.status = :published", { published: "published" });
+        if (kind === "services")
+          query.innerJoin(
+            "item.category",
+            "category",
+            "category.status = :categoryPublished",
+            { categoryPublished: "published" },
+          );
+        const available = await query
+          .orderBy("item.id", "ASC")
+          .setLock("pessimistic_write")
+          .getMany();
+        if (ids.some((id) => !available.some((item) => item.id === id)))
+          throw new BadRequestException("Choose published items only");
+        for (const item of available) {
+          const homeOrder = ids.indexOf(item.id) + 1 || null;
+          if (item.homeOrder === homeOrder) continue;
+          // Only the homepage changed. Keep article, project and service dates intact.
+          await repo.update(item.id, {
+            homeOrder,
+            updatedAt: () => '"updatedAt"',
+          });
+          changed = true;
+        }
+      }
+      if (changed) {
+        row.data = {
+          ...row.data,
+          contentDates: {
+            ...contentDates(row),
+            home: new Date().toISOString(),
+          },
+        };
+        await manager.save(row);
+      }
+      return selection;
+    });
+  }
   async settings(): Promise<
     Record<string, unknown> & {
+      contentDates: Record<string, string>;
       policyVersion: string;
       telegramConfigured: boolean;
     }
@@ -433,6 +492,7 @@ export class CmsService implements OnModuleInit {
     if (!data) throw new NotFoundException();
     return {
       ...data.data,
+      contentDates: contentDates(data),
       policyVersion: data.policyVersion,
       telegramConfigured: !!(
         process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_LEADS_CHAT_ID
@@ -440,7 +500,9 @@ export class CmsService implements OnModuleInit {
     };
   }
   async contacts() {
-    const data = await this.settings();
+    return this.contactFields(await this.settings());
+  }
+  private contactFields(data: Record<string, unknown>) {
     return parseInput(
       contactsInput,
       Object.fromEntries(
@@ -456,7 +518,11 @@ export class CmsService implements OnModuleInit {
         lock: { mode: "pessimistic_write" },
       });
       if (!row) throw new NotFoundException();
-      row.data = { ...row.data, ...input };
+      row.data = {
+        ...row.data,
+        ...input,
+        contentDates: contactDates(row, input, new Date().toISOString()),
+      };
       await manager.getRepository(SiteSettings).save(row);
     });
     return this.contacts();
@@ -529,8 +595,9 @@ export class CmsService implements OnModuleInit {
   }
   async bootstrap() {
     const saved = await this.settings();
-    const contacts = await this.contacts();
+    const contacts = this.contactFields(saved);
     return {
+      contentDates: saved.contentDates,
       media: {},
       pages: [],
       settings: {

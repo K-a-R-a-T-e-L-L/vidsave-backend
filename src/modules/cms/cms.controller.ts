@@ -34,6 +34,7 @@ import {
   postInput,
   projectInput,
   contactsInput,
+  homeInput,
   mediaUploadInput,
   leadInput,
   leadUpdate,
@@ -139,8 +140,11 @@ export class CmsAdminController {
     throw new NotFoundException();
   }
   @Patch(":kind")
-  @ApiBody({ schema: inputSchema(contactsInput) })
+  @ApiBody({
+    schema: { oneOf: [inputSchema(contactsInput), inputSchema(homeInput)] },
+  })
   settings(@Param("kind") kind: string, @Body() body: unknown) {
+    if (kind === "home") return this.cms.saveHome(body);
     if (kind === "contacts") return this.cms.saveContacts(body);
     throw new NotFoundException();
   }
@@ -187,7 +191,24 @@ export class CmsPublicController {
     private readonly cms: CmsService,
     private readonly leads: LeadsService,
   ) {}
-  @Get("bootstrap") @Header("Cache-Control", "no-store") bootstrap() {
+  @Get("bootstrap")
+  @ApiResponse({
+    status: 200,
+    schema: {
+      type: "object",
+      properties: {
+        contentDates: {
+          type: "object",
+          additionalProperties: { type: "string", format: "date-time" },
+        },
+        settings: { type: "object", additionalProperties: true },
+        pages: { type: "array", items: { type: "object" } },
+        media: { type: "object", additionalProperties: true },
+      },
+    },
+  })
+  @Header("Cache-Control", "no-store")
+  bootstrap() {
     return this.cms.bootstrap();
   }
   @Get("lead-config") @Header("Cache-Control", "no-store") leadConfig() {

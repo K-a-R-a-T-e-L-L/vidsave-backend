@@ -6,6 +6,18 @@ export const PUBLIC_ORIGIN = "https://recsave.ru";
 const text = (max = 10000) => z.string().max(max);
 export const uuid = z.string().uuid();
 const nullableId = uuid.nullable().optional();
+const homeIds = (limit: number) =>
+  z
+    .array(uuid)
+    .max(limit)
+    .refine((ids) => new Set(ids).size === ids.length);
+export const homeInput = z
+  .object({
+    services: homeIds(8),
+    projects: homeIds(3),
+    posts: homeIds(3),
+  })
+  .strict();
 const phoneText = text(40)
   .trim()
   .refine(

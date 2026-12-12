@@ -6,12 +6,60 @@ import sharp from "sharp";
 import { CmsAdminController } from "./cms.controller";
 import { CmsService } from "./cms.service";
 import { MediaStorage } from "./media-storage.service";
-import { contactsInput, parseInput } from "./cms.validation";
+import { contactsInput, homeInput, parseInput } from "./cms.validation";
+import { contactDates } from "./content-dates";
+import { SiteSettings } from "./cms.entities";
 import { defaultSettings } from "./cms.defaults";
 import { privacyDocuments } from "./privacy-documents";
 import { richText } from "./cms.validation";
 
 describe("simplified administration", () => {
+  it("limits homepage choices and rejects duplicates and unrelated fields", () => {
+    const id = "f07d2006-4683-4b14-bbb3-0b17d8723448";
+    const input = { services: [], posts: [id], projects: [] };
+    expect(parseInput(homeInput, input)).toEqual(input);
+    for (const patch of [
+      { posts: [id, id] },
+      { services: ["bad"] },
+      { phone: "1" },
+      { projects: [1, 2, 3, 4].map((n) => id.slice(0, -1) + n) },
+    ])
+      expect(() => parseInput(homeInput, { ...input, ...patch })).toThrow();
+  });
+  it("keeps section dates independent, including edits and removal of city notes", () => {
+    const row = new SiteSettings();
+    row.updatedAt = new Date("2026-01-01T00:00:00Z");
+    const first = row.updatedAt.toISOString(),
+      now = "2026-02-02T03:04:05.000Z";
+    const cities = ["topki", "guryevsk"].map((city) => ({
+      city,
+      title: city,
+      advice: "text",
+      postId: null,
+    }));
+    row.data = { ...defaultSettings, cityBriefs: cities };
+    const input = parseInput(
+      contactsInput,
+      Object.fromEntries(
+        Object.keys(contactsInput.shape).map((key) => [key, row.data[key]]),
+      ),
+    );
+    expect(contactDates(row, input, now)).toEqual({ initial: first });
+    expect(
+      contactDates(
+        row,
+        { ...input, catalogIntro: "new", cityBriefs: cities.slice(1) },
+        now,
+      ),
+    ).toEqual({ initial: first, catalog: now, "cityBriefs:topki": now });
+    row.data.contentDates = { initial: first, home: now };
+    row.updatedAt = new Date(now);
+    expect(contactDates(row, { ...input, workWarranty: "test" }, now)).toEqual({
+      initial: first,
+      home: now,
+      work: now,
+    });
+  });
   it("publishes separate source-managed documents with a stable version and current contact", () => {
     const original = privacyDocuments(defaultSettings);
     expect(original.policyVersion).toBe(
