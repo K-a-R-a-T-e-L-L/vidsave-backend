@@ -1,4 +1,4 @@
-import { MediaAsset } from "../cms/cms.entities";
+import { BlogPost, MediaAsset } from "../cms/cms.entities";
 import {
   BadRequestException,
   ConflictException,
@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { In, Repository } from "typeorm";
 import {
   ServiceCategory,
   ServiceCategoryStatus,
@@ -58,11 +58,49 @@ export class ServicesService {
       .take(query.limit)
       .getManyAndCount();
     return {
-      items: services.map(toPublicService),
+      items: await this.publicPages(services),
       total,
       page: query.page,
       limit: query.limit,
     };
+  }
+
+  // Resolve editorial links in two batches, including for individually requested pages.
+  async publicPages(services: Service[]) {
+    const relatedIds = services.flatMap((s) => s.pageContent?.relatedIds ?? []);
+    const postIds = services.flatMap((s) => s.pageContent?.postIds ?? []);
+    const [related, posts] = await Promise.all([
+      relatedIds.length
+        ? this.services.find({
+            select: { id: true },
+            where: {
+              id: In(relatedIds),
+              status: ServiceStatus.PUBLISHED,
+              category: { status: ServiceCategoryStatus.PUBLISHED },
+            },
+          })
+        : [],
+      postIds.length
+        ? this.services.manager.getRepository(BlogPost).find({
+            select: { id: true },
+            where: { id: In(postIds), status: "published" },
+          })
+        : [],
+    ]);
+    const available = new Set(related.map((s) => s.id));
+    const published = new Set(posts.map((s) => s.id));
+    return services.map((s) => ({
+      ...toPublicService(s),
+      pageContent: s.pageContent
+        ? {
+            ...s.pageContent,
+            relatedIds: s.pageContent.relatedIds.filter((id) =>
+              available.has(id),
+            ),
+            postIds: s.pageContent.postIds.filter((id) => published.has(id)),
+          }
+        : null,
+    }));
   }
 
   async getPublic(slug: string): Promise<Service> {
@@ -129,6 +167,7 @@ export class ServicesService {
       slug: input.slug,
       description: input.description,
       details: input.details ?? null,
+      pageContent: input.pageContent ?? null,
       category,
       tariffs: input.tariffs ?? [],
       priceRub: input.priceRub ?? null,
@@ -188,6 +227,8 @@ export class ServicesService {
     if (input.description !== undefined)
       service.description = input.description;
     if (input.details !== undefined) service.details = input.details;
+    if (input.pageContent !== undefined)
+      service.pageContent = input.pageContent;
     if (input.tariffs !== undefined) service.tariffs = input.tariffs ?? [];
     if (input.priceRub !== undefined) service.priceRub = input.priceRub;
     if (input.priceMode !== undefined) service.priceMode = input.priceMode;
@@ -209,6 +250,20 @@ export class ServicesService {
   }
 
   private async save(service: Service): Promise<Service> {
+    if (service.pageContent) {
+      const { relatedIds, postIds } = service.pageContent;
+      if (
+        relatedIds.includes(service.id) ||
+        (relatedIds.length &&
+          (await this.services.countBy({ id: In(relatedIds) })) !==
+            relatedIds.length) ||
+        (postIds.length &&
+          (await this.services.manager
+            .getRepository(BlogPost)
+            .countBy({ id: In(postIds) })) !== postIds.length)
+      )
+        throw new BadRequestException("Invalid service page reference");
+    }
     if (service.tariffs?.length) {
       const prices = service.tariffs.map((tariff) => Number(tariff.priceRub));
       service.priceRub = Math.min(...prices).toFixed(2);
@@ -237,6 +292,7 @@ export function toPublicService(value: Service) {
     slug: value.slug,
     description: value.description,
     details: value.details,
+    pageContent: null,
     category: {
       id: value.category.id,
       name: value.category.name,
@@ -263,6 +319,7 @@ export function toPublicService(value: Service) {
 function toAdminService(value: Service) {
   return {
     ...toPublicService(value),
+    pageContent: value.pageContent,
     legacyId: value.legacyId,
     status: value.status,
     slugLocked: value.slugLocked,

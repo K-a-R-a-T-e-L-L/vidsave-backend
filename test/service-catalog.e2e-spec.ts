@@ -285,6 +285,60 @@ catalogDescribe("PostgreSQL-backed service catalog", () => {
     expect(created.body.priceRub).toBe("1250.50");
     expect(created.body.legacyId).toBeNull();
     expect(created.body.homeOrder).toBe(2);
+    const sibling = await request(server)
+      .post("/api/admin/services")
+      .set(bearer(adminToken))
+      .send({
+        ...allowedBody,
+        slug: "second-service",
+        name: "Second",
+        status: "draft",
+        homeOrder: null,
+      })
+      .expect(201);
+    const content = {
+      sections: [{ title: "Замер", text: "Согласуем дату" }],
+      faq: [{ title: "Как заказать?", text: "Оставьте заявку" }],
+      relatedIds: [sibling.body.id],
+      postIds: [],
+      scope: "Смета",
+      steps: "Расчёт",
+      ctaLabel: "Заказать",
+      ctaText: "Уточните детали",
+    };
+    const savePage = (pageContent: unknown) =>
+      request(server)
+        .patch(`/api/admin/services/${created.body.id}`)
+        .set(bearer(adminToken))
+        .send({ pageContent });
+    await savePage({ ...content, relatedIds: [created.body.id] }).expect(400);
+    await savePage({
+      ...content,
+      faq: [{ title: "  ", text: "Ответ" }],
+    }).expect(400);
+    await savePage({
+      ...content,
+      sections: [{ ...content.sections[0], extra: true }],
+    }).expect(400);
+    await savePage({ ...content, postIds: [created.body.id] }).expect(400);
+    expect((await savePage(content).expect(200)).body.pageContent).toEqual(
+      content,
+    );
+    const detail = () =>
+      request(server).get("/api/catalog/services/test-service").expect(200);
+    expect((await detail()).body.pageContent).toEqual({
+      ...content,
+      relatedIds: [],
+    });
+    const visibility = (status: string) =>
+      request(server)
+        .patch(`/api/admin/services/${sibling.body.id}`)
+        .set(bearer(adminToken))
+        .send({ status })
+        .expect(200);
+    await visibility("published");
+    expect((await detail()).body.pageContent).toEqual(content);
+    await visibility("draft");
     await request(server)
       .patch(`/api/admin/services/${created.body.id}`)
       .set(bearer(adminToken))
@@ -297,6 +351,10 @@ catalogDescribe("PostgreSQL-backed service catalog", () => {
           .expect(200)
       ).body.homeOrder,
     ).toBeNull();
+    expect((await detail()).body.pageContent).toEqual({
+      ...content,
+      relatedIds: [],
+    });
     expect(created.body.legacyChecksum).toBeUndefined();
     await request(server)
       .post("/api/admin/services")

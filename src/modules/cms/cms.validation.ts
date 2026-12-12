@@ -93,6 +93,54 @@ export const settingsInput = z
     coverHeight: z.number().int().min(160).max(900).optional(),
     mobileCoverHeight: z.number().int().min(120).max(500).optional(),
     galleryRatio: z.enum(["4/3", "3/2", "1/1", "16/9"]).optional(),
+    cityBriefs: z
+      .array(
+        z
+          .object({
+            city: text(80).regex(/^[a-z0-9-]+$/),
+            title: text(160).trim(),
+            advice: text(1400).trim(),
+            postId: uuid.nullable(),
+          })
+          .strict(),
+      )
+      .max(50)
+      .optional(),
+    serviceExamples: z
+      .array(
+        z
+          .object({
+            direction: z.enum(["surveillance", "climate", "electrical"]),
+            title: text(160).trim(),
+            intro: text(1000).trim(),
+            note: text(1000).trim(),
+            sum: z.boolean(),
+            rows: z
+              .array(
+                z
+                  .object({
+                    id: uuid.nullable(),
+                    quantity: z.number().int().min(1).max(10000),
+                    unit: text(120),
+                  })
+                  .strict(),
+              )
+              .length(2),
+          })
+          .strict(),
+      )
+      .max(3)
+      .optional(),
+    workWarranty: text(180).trim().optional(),
+    workVisit: text(420).trim().optional(),
+    workContract: text(320).trim().optional(),
+    catalogIntro: text(520).trim().optional(),
+    catalogHeading: text(140).trim().optional(),
+    catalogText: text(3000).trim().optional(),
+    catalogCta: text(50).trim().optional(),
+    catalogSteps: text(1400).trim().optional(),
+    catalogSeoTitle: text(180).trim().optional(),
+    catalogSeoDescription: text(350).trim().optional(),
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
     telegram: socialUrl,
@@ -122,6 +170,18 @@ export const contactsInput = settingsInput
     coverHeight: true,
     mobileCoverHeight: true,
     galleryRatio: true,
+    cityBriefs: true,
+    serviceExamples: true,
+    workWarranty: true,
+    workVisit: true,
+    workContract: true,
+    catalogIntro: true,
+    catalogHeading: true,
+    catalogText: true,
+    catalogCta: true,
+    catalogSteps: true,
+    catalogSeoTitle: true,
+    catalogSeoDescription: true,
     latitude: true,
     longitude: true,
     telegram: true,

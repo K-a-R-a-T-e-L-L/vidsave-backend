@@ -54,7 +54,7 @@ export class PublicServicesController {
   @ApiOkResponse({ type: ServicePublicDto })
   async get(@Param() params: ServiceSlugDto) {
     const service = await this.service.getPublic(params.slug);
-    return toPublicService(service);
+    return (await this.service.publicPages([service]))[0];
   }
 }
 
@@ -115,6 +115,7 @@ function isUuid(value: string): boolean {
 function toAdminService(value: Service) {
   return {
     ...toPublicService(value),
+    pageContent: value.pageContent,
     legacyId: value.legacyId,
     status: value.status,
     slugLocked: value.slugLocked,

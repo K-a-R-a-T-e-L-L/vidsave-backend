@@ -11,6 +11,7 @@ import {
 } from "typeorm";
 import { ServiceCategory } from "../../service-categories/entities/service-category.entity";
 import { MediaAsset } from "../../cms/cms.entities";
+import type { ServicePageDto } from "../dto/service.dto";
 
 export enum ServiceStatus {
   DRAFT = "draft",
@@ -52,6 +53,9 @@ export class Service {
 
   @Column({ type: "text", nullable: true })
   details!: string | null;
+
+  @Column({ type: "jsonb", nullable: true })
+  pageContent!: ServicePageDto | null;
 
   @ManyToOne(() => ServiceCategory, (category) => category.services, {
     nullable: false,

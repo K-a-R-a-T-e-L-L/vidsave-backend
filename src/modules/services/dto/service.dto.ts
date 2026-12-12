@@ -3,6 +3,8 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform, Type } from "class-transformer";
 import {
   IsArray,
+  IsObject,
+  ArrayUnique,
   ArrayMaxSize,
   ValidateNested,
   IsEnum,
@@ -35,7 +37,74 @@ export class ServiceTariffDto {
   priceRub!: string;
 }
 
+export class ServiceBlockDto {
+  @ApiProperty({ maxLength: 160 })
+  @IsString()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @MinLength(1)
+  @MaxLength(160)
+  title!: string;
+
+  @ApiProperty({ maxLength: 3000 })
+  @IsString()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @MinLength(1)
+  @MaxLength(3000)
+  text!: string;
+}
+
+export class ServicePageDto {
+  @ApiProperty({ type: [ServiceBlockDto], maxItems: 8 })
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => ServiceBlockDto)
+  sections!: ServiceBlockDto[];
+  @ApiProperty({ type: [ServiceBlockDto], maxItems: 8 })
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => ServiceBlockDto)
+  faq!: ServiceBlockDto[];
+  @ApiProperty({ type: [String], maxItems: 6, uniqueItems: true })
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ArrayUnique()
+  @IsUUID("all", { each: true })
+  relatedIds!: string[];
+  @ApiProperty({ type: [String], maxItems: 6, uniqueItems: true })
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ArrayUnique()
+  @IsUUID("all", { each: true })
+  postIds!: string[];
+  @ApiProperty({ maxLength: 1600 })
+  @IsString()
+  @MaxLength(1600)
+  scope!: string;
+  @ApiProperty({ maxLength: 1400 })
+  @IsString()
+  @MaxLength(1400)
+  steps!: string;
+  @ApiProperty({ maxLength: 50 })
+  @IsString()
+  @MaxLength(50)
+  ctaLabel!: string;
+  @ApiProperty({ maxLength: 500 })
+  @IsString()
+  @MaxLength(500)
+  ctaText!: string;
+}
+
 export class CreateServiceDto {
+  @ApiPropertyOptional({ type: ServicePageDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ServicePageDto)
+  pageContent?: ServicePageDto | null;
   @ApiPropertyOptional({ type: [ServiceTariffDto], maxItems: 40 })
   @IsOptional()
   @IsArray()
@@ -171,6 +240,8 @@ export class AdminServiceQueryDto extends ServiceQueryDto {
 }
 
 export class ServicePublicDto {
+  @ApiProperty({ type: ServicePageDto, nullable: true })
+  pageContent!: ServicePageDto | null;
   @ApiProperty({ type: [ServiceTariffDto] })
   tariffs!: ServiceTariffDto[];
   @ApiProperty({ format: "uuid" })
