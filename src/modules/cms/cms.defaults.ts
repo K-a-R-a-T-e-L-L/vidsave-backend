@@ -28,7 +28,7 @@ export const defaultSettings = {
   seoTitle: "Установка видеонаблюдения в Кемерово",
   seoDescription:
     "Монтаж систем видеонаблюдения, установка и обслуживание кондиционеров, электромонтажные работы в Кемерово и Кемеровской области.",
-  analyticsId: "103870623",
+  analyticsId: "115039188",
   privacyBody: {
     type: "doc",
     content: [],

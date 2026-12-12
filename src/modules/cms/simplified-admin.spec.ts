@@ -44,6 +44,20 @@ describe("simplified administration", () => {
     expect(parseInput(contactsInput, contacts).phone).toBe(
       defaultSettings.phone,
     );
+    for (const maxUrl of ["", "https://max.ru/u/Example_12-abc"]) {
+      expect(parseInput(contactsInput, { ...contacts, maxUrl }).maxUrl).toBe(
+        maxUrl,
+      );
+    }
+    for (const maxUrl of [
+      "https://max.ru.example.org/u/test",
+      "javascript:void(0)",
+      "https://max.ru/",
+    ]) {
+      expect(() =>
+        parseInput(contactsInput, { ...contacts, maxUrl }),
+      ).toThrow();
+    }
     for (const key of [
       "heroLight",
       "seoTitle",

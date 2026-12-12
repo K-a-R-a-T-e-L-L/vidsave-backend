@@ -144,6 +144,10 @@ export const settingsInput = z
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
     telegram: socialUrl,
+    maxUrl: text(512)
+      .trim()
+      .regex(/^(?:https:\/\/max\.ru\/(?:u\/)?[\w-]+\/?)?$/i)
+      .optional(),
     vk: socialUrl,
     avito: socialUrl,
     heroLight: imageChoice,
@@ -185,6 +189,7 @@ export const contactsInput = settingsInput
     latitude: true,
     longitude: true,
     telegram: true,
+    maxUrl: true,
     vk: true,
     avito: true,
   })
