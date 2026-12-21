@@ -75,7 +75,17 @@ it("preserves editor changes and unrecognized records", () => {
       steps: "Согласуем дату",
     },
   };
-  const patch = planServiceCopy(edited, copy)!;
+  expect(planServiceCopy(edited, copy)).toBeUndefined();
+  const patch = planServiceCopy(
+    {
+      ...edited,
+      pageContent: {
+        ...edited.pageContent,
+        sections: [copy.expected.section, ...edited.pageContent.sections],
+      },
+    },
+    copy,
+  )!;
   expect(patch.details).toBe(edited.details);
   expect(patch.pageContent.sections).toEqual(edited.pageContent.sections);
   expect(patch.pageContent.faq[0]).toEqual(edited.pageContent.faq[0]);

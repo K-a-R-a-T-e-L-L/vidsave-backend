@@ -19,6 +19,13 @@ export function planServiceCopy(
   const page = service.pageContent;
   if (!page || page.presentation !== undefined) return;
   const { expected } = copy;
+  // The live catalog has no legacy IDs. Match a reviewed block as well
+  // as the slug so a different service reusing the URL stays untouched.
+  if (
+    !page.faq.some((q) => matches(q, expected.faq)) &&
+    !page.sections.some((section) => matches(section, expected.section))
+  )
+    return;
   const presentation = structuredClone(copy.presentation);
   if (
     expected.description &&
@@ -77,7 +84,6 @@ export class CatalogInitializer implements OnApplicationBootstrap {
           slugs: catalogCopy.map((c) => c.slug),
         })
         .andWhere("s.status = :status", { status: ServiceStatus.PUBLISHED })
-        .andWhere("s.legacyId IS NOT NULL")
         .andWhere(
           "s.pageContent IS NOT NULL AND (s.pageContent -> 'presentation') IS NULL",
         )
