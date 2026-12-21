@@ -227,8 +227,18 @@ export class ServicesService {
     if (input.description !== undefined)
       service.description = input.description;
     if (input.details !== undefined) service.details = input.details;
-    if (input.pageContent !== undefined)
+    if (input.pageContent !== undefined) {
+      if (
+        service.pageContent?.presentation &&
+        input.pageContent &&
+        !input.pageContent.presentation
+      ) {
+        throw new ConflictException(
+          "Страница услуги изменилась. Обновите редактор.",
+        );
+      }
       service.pageContent = input.pageContent;
+    }
     if (input.tariffs !== undefined) service.tariffs = input.tariffs ?? [];
     if (input.priceRub !== undefined) service.priceRub = input.priceRub;
     if (input.priceMode !== undefined) service.priceMode = input.priceMode;

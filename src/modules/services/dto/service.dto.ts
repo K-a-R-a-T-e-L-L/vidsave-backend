@@ -3,6 +3,9 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform, Type } from "class-transformer";
 import {
   IsArray,
+  ArrayMinSize,
+  IsIn,
+  ValidateIf,
   IsObject,
   ArrayUnique,
   ArrayMaxSize,
@@ -19,6 +22,7 @@ import {
   Min,
 } from "class-validator";
 import { ServicePriceMode, ServiceStatus } from "../entities/service.entity";
+import { diagramKeys } from "../diagram-keys";
 
 const SERVICE_SLUG = /^[a-z0-9](?:[a-z0-9._()-]*[a-z0-9)])?$/;
 const DECIMAL_AMOUNT = /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/;
@@ -53,7 +57,130 @@ export class ServiceBlockDto {
   text!: string;
 }
 
+export class ServicePointDto extends ServiceBlockDto {
+  @ApiProperty({ maxLength: 32 })
+  @IsString()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @MinLength(1)
+  @MaxLength(32)
+  label!: string;
+}
+export class ServiceDiagramDto {
+  @ApiProperty({ enum: diagramKeys })
+  @IsIn(diagramKeys)
+  key!: (typeof diagramKeys)[number];
+
+  @ApiProperty({ maxLength: 160 })
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(160)
+  title!: string;
+
+  @ApiProperty({ maxLength: 240 })
+  @IsString()
+  @MaxLength(240)
+  hint!: string;
+
+  @ApiProperty({ type: [ServicePointDto], minItems: 4, maxItems: 4 })
+  @IsArray()
+  @ArrayMinSize(4)
+  @ArrayMaxSize(4)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => ServicePointDto)
+  points!: ServicePointDto[];
+}
+const formulas = ["none", "height", "span", "route", "channels"] as const;
+export class ServiceGuideDto {
+  @ApiProperty({ enum: formulas })
+  @IsIn(formulas)
+  formula!: (typeof formulas)[number];
+  @ApiProperty({ maxLength: 160 })
+  @IsString()
+  @MaxLength(160)
+  @Matches(/\S/)
+  heading!: string;
+  @ApiProperty({ maxLength: 1400 })
+  @IsString()
+  @MaxLength(1400)
+  note!: string;
+  @ApiProperty({ maxLength: 1400 })
+  @IsString()
+  @MaxLength(1400)
+  caption!: string;
+  @ApiProperty({ maxLength: 160 })
+  @IsString()
+  @MaxLength(160)
+  linkLabel!: string;
+  @ApiProperty({ maxLength: 255 })
+  @IsString()
+  @MaxLength(255)
+  @Matches(/^(?:\/(?:blog|services)\/[a-z0-9][a-z0-9._()-]*)?$/)
+  linkPath!: string;
+}
+export class ServicePresentationDto {
+  @ApiProperty({ maxLength: 255 })
+  @IsString()
+  @MaxLength(255)
+  heading!: string;
+  @ApiProperty({ maxLength: 2000 })
+  @IsString()
+  @MaxLength(2000)
+  intro!: string;
+  @ApiProperty({ maxLength: 350 })
+  @IsString()
+  @MaxLength(350)
+  snippet!: string;
+  @ApiProperty({ maxLength: 160 })
+  @IsString()
+  @MaxLength(160)
+  scopeTitle!: string;
+  @ApiProperty({ maxLength: 160 })
+  @IsString()
+  @MaxLength(160)
+  detailsTitle!: string;
+  @ApiProperty({ maxLength: 160 })
+  @IsString()
+  @MaxLength(160)
+  action!: string;
+  @ApiProperty({ maxLength: 160 })
+  @IsString()
+  @MaxLength(160)
+  stepsTitle!: string;
+  @ApiProperty({ maxLength: 160 })
+  @IsString()
+  @MaxLength(160)
+  faqTitle!: string;
+  @ApiProperty({ type: [ServiceBlockDto], maxItems: 8 })
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => ServiceBlockDto)
+  stages!: ServiceBlockDto[];
+
+  @ApiPropertyOptional({ type: ServiceDiagramDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ServiceDiagramDto)
+  diagram?: ServiceDiagramDto | null;
+
+  @ApiPropertyOptional({ type: ServiceGuideDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ServiceGuideDto)
+  guide?: ServiceGuideDto | null;
+}
+
 export class ServicePageDto {
+  @ApiPropertyOptional({ type: ServicePresentationDto })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ServicePresentationDto)
+  presentation?: ServicePresentationDto;
   @ApiProperty({ type: [ServiceBlockDto], maxItems: 8 })
   @IsArray()
   @ArrayMaxSize(8)

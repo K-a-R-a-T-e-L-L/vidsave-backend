@@ -67,7 +67,9 @@ export function configureApplication(
     const parser =
       path === `${adminApiPrefix}/cms/media` && request.method === "POST"
         ? uploadJson
-        : path.startsWith(`${adminApiPrefix}/cms/`)
+        : path.startsWith(`${adminApiPrefix}/cms/`) ||
+            path === `${adminApiPrefix}/services` ||
+            path.startsWith(`${adminApiPrefix}/services/`)
           ? cmsJson
           : defaultJson;
     parser(request, response, next);

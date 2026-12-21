@@ -8,6 +8,7 @@ import {
 } from "./services.controller";
 import { Service } from "./entities/service.entity";
 import { ServicesService } from "./services.service";
+import { CatalogInitializer } from "./catalog-initializer";
 
 @Module({
   imports: [
@@ -15,6 +16,6 @@ import { ServicesService } from "./services.service";
     AdminAuthModule,
   ],
   controllers: [PublicServicesController, AdminServicesController],
-  providers: [ServicesService],
+  providers: [ServicesService, CatalogInitializer],
 })
 export class ServicesModule {}
